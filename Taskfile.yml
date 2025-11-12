@@ -1,0 +1,44 @@
+version: '3'
+
+env:
+  AWS_BUCKET_NAME: 'bytemasks-bucket-repo'
+  AWS_REGION: 'us-east-1'
+  ACCOUNT_ID: '871758824323'
+
+tasks:
+  default:
+    cmds:
+      - |
+        branch=$(git rev-parse --abbrev-ref HEAD)
+        if [ "$branch" = "master" ]; then
+          echo "[INFO] On master branch. Running deploy..."
+          task deploy
+        else
+          echo "[INFO] Not on master branch. Deployment skipped."
+        fi
+
+
+  deploy:
+    desc: Full deployment pipeline for frontend
+    cmds:
+      - task: frontend:deploy
+      - task: infra
+
+  frontend:deploy:
+    desc: Build and deploy frontend Next.js app to S3 (static export)
+    cmds:
+      - npm install
+      - npm run build
+      - aws s3 sync out/ "s3://{{.AWS_BUCKET_NAME}}/BSH/" --delete
+
+  infra:
+    desc: Initialize and apply Terraform infrastructure changes
+    dir: Terraform
+    cmds:
+      - terraform init --upgrade
+      - terraform apply -auto-approve
+
+  build:
+    desc: Build the Next.js application
+    cmds:
+      - npm run build
